@@ -30,7 +30,7 @@ def create_app(config=None):
         KAKAO_MAP_JAVASCRIPT_KEY=os.getenv('KAKAO_MAP_JAVASCRIPT_KEY', ''),
         DATA_DIR=ROOT / 'data', APP_TIMEZONE='Asia/Seoul',
         PDF_FONT_PATH=os.getenv('PDF_FONT_PATH', ''),
-        MAX_CONTENT_LENGTH=128 * 1024,
+        MAX_CONTENT_LENGTH=26 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
     )
     if config:
@@ -50,6 +50,8 @@ def create_app(config=None):
     def protect_forms():
         if request.blueprint == 'pwa':
             return
+        if request.endpoint != 'web.inspection_create':
+            request.max_content_length = 128 * 1024
         session.setdefault('csrf_token', secrets.token_hex(32))
         if request.method == 'POST':
             if not hmac.compare_digest(session['csrf_token'].encode(), request.form.get('csrf_token', '').encode()):
@@ -80,6 +82,8 @@ def create_app(config=None):
     @app.errorhandler(500)
     def error_page(error):
         message = error.description if error.code in (400, 404) else '요청을 처리하지 못했습니다. 입력 내용을 확인하고 다시 시도해주세요.'
+        if error.code == 413:
+            message = '첨부 용량이 너무 큽니다. 점검 이미지는 최대 5장, 한 장당 5MB 이하로 선택해주세요.'
         return render_template('error.html', title=f'{error.code} · 요청을 확인해주세요', message=message), error.code
 
     @app.cli.command('init-db')

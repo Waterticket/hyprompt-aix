@@ -1,11 +1,13 @@
 import secrets
+from io import BytesIO
 from datetime import date
 from urllib.parse import urlencode, quote
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for, send_file
 from itsdangerous import URLSafeSerializer, BadSignature
 from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import IntegrityError
-from .models import db, Scooter, MaintenanceSchedule, Inspection, InspectionItem, BatteryReplacement, HistoryAnnotation, ScheduleChange, utcnow
+from .models import db, Scooter, MaintenanceSchedule, Inspection, InspectionItem, InspectionImage, BatteryReplacement, HistoryAnnotation, ScheduleChange, utcnow
+from .services.images import inspection_images, MAX_IMAGES, MAX_IMAGE_BYTES
 from .services.core import today, next_due, aggregate, battery_for, recalls_for, records_for, parse_filters, annotations, RESULTS, WEEKDAYS, ITEMS
 
 bp = Blueprint('web', __name__)
@@ -239,7 +241,9 @@ def serializer():
 def inspection_form(s, form=None, errors=None, status=200):
     f = dict(form) if form is not None else {'inspected_on': today().isoformat()}
     f.setdefault('submission_token', serializer().dumps({'scooter_id':s.id, 'nonce':secrets.token_hex(16), 'session':session['csrf_token']}))
-    return render_template('inspection.html', title='정기점검', nav='inspection', scooter=s, form=f, errors=errors or {}), status
+    return render_template('inspection.html', title='정기점검', nav='inspection', scooter=s, form=f, errors=errors or {},
+                           reselect_images=any(file.filename for file in request.files.getlist('images')),
+                           max_images=MAX_IMAGES, max_image_bytes=MAX_IMAGE_BYTES), status
 
 @bp.get('/inspections/new')
 def inspection_new():
@@ -274,10 +278,12 @@ def inspection_create():
         errors['impact_water_result'] = '충격·침수 이력을 선택해주세요.'
     result = aggregate([f.get(k) for k in ITEMS], impact)
     notes = input_text(f, 'notes', 2000, errors, required=result == 'issue')
+    images = inspection_images(request.files.getlist('images'), errors)
     if errors:
         return inspection_form(s, f, errors, 422)
     record = Inspection(scooter_id=s.id, inspected_on=day, overall_result=result, impact_water_result=impact, notes=notes, scooter_snapshot_json=s.snapshot(), submission_token=token)
     record.items = [InspectionItem(item_key=k, result=f[k], criteria_snapshot=v[1]) for k,v in ITEMS.items()]
+    record.images = images
     db.session.add(record)
     try:
         db.session.commit()
@@ -324,6 +330,11 @@ def get_record(kind, record_id):
 def record_detail(kind, record_id):
     r = get_record(kind, record_id)
     return render_template('record_detail.html', title='기록 상세', nav='records', kind=kind, record=r, snapshot=r.scooter_snapshot_json, annotations=annotations(kind, r.id), form={}, errors={})
+
+@bp.get('/records/inspection/<int:record_id>/images/<int:image_id>')
+def inspection_image(record_id, image_id):
+    image = db.first_or_404(db.select(InspectionImage).filter_by(id=image_id, inspection_id=record_id))
+    return send_file(BytesIO(image.data), mimetype=image.mimetype, download_name=image.filename)
 
 @bp.post('/records/<kind>/<int:record_id>/annotations')
 def annotation_create(kind, record_id):

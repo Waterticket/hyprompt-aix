@@ -48,7 +48,16 @@ class Inspection(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
     submission_token = db.Column(db.String(512), unique=True, nullable=False)
     items = db.relationship('InspectionItem', backref='inspection', cascade='all, delete-orphan', order_by=lambda: case({'tire':0,'brake':1,'battery_body':2,'charger_port':3}, value=InspectionItem.item_key))
+    images = db.relationship('InspectionImage', backref='inspection', cascade='all, delete-orphan', order_by='InspectionImage.id')
     __table_args__ = (db.CheckConstraint("overall_result IN ('ok','issue','unknown')"), db.CheckConstraint("impact_water_result IN ('no','yes','unknown')"))
+
+class InspectionImage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    inspection_id = db.Column(db.Integer, db.ForeignKey('inspection.id'), nullable=False, index=True)
+    filename = db.Column(db.String(120), nullable=False)
+    mimetype = db.Column(db.String(30), nullable=False)
+    # Keep photos in the same transaction and backup as their inspection.
+    data = db.deferred(db.Column(db.LargeBinary, nullable=False))
 
 class InspectionItem(db.Model):
     id = db.Column(db.Integer, primary_key=True)

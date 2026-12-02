@@ -46,6 +46,53 @@ if (inspection) {
     inspection.elements.notes.required = issue;
   };
   inspection.addEventListener('change', update); update();
+
+  const input = document.getElementById('images');
+  const preview = document.getElementById('images-preview');
+  const error = document.getElementById('images-error');
+  let photos = [];
+  let previewUrls = [];
+  const renderPhotos = () => {
+    previewUrls.forEach(url => URL.revokeObjectURL(url));
+    previewUrls = [];
+    preview.replaceChildren();
+    const transfer = new DataTransfer();
+    photos.forEach((file, index) => {
+      transfer.items.add(file);
+      const tile = document.createElement('div'); tile.className = 'image-tile';
+      const image = document.createElement('img');
+      const url = URL.createObjectURL(file); previewUrls.push(url);
+      image.src = url; image.alt = `선택한 점검 사진 ${index + 1}: ${file.name}`;
+      const name = document.createElement('span'); name.className = 'image-caption'; name.textContent = file.name;
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'btn'; remove.textContent = '삭제';
+      remove.setAttribute('aria-label', `${file.name} 첨부 삭제`);
+      remove.addEventListener('click', () => {
+        photos.splice(index, 1); dirty = true;
+        error.textContent = ''; input.removeAttribute('aria-invalid');
+        renderPhotos(); input.focus();
+      });
+      tile.append(image, name, remove); preview.append(tile);
+    });
+    input.files = transfer.files;
+    document.getElementById('images-count').textContent = photos.length ? `${photos.length} / ${input.dataset.maxCount}장 선택됨` : '선택한 이미지가 없습니다.';
+  };
+  input.addEventListener('change', () => {
+    const added = [...input.files];
+    let message = '';
+    if (photos.length + added.length > Number(input.dataset.maxCount)) {
+      message = `이미지는 최대 ${input.dataset.maxCount}장까지 첨부할 수 있습니다.`;
+    } else if (added.some(file => file.size > Number(input.dataset.maxBytes))) {
+      message = '이미지는 한 장당 5MB 이하로 첨부해주세요.';
+    } else if (added.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      message = 'JPEG·PNG·WebP 이미지 파일을 선택해주세요.';
+    }
+    error.textContent = message;
+    // A rejected batch leaves the previously selected photos ready to save.
+    if (!message) photos.push(...added);
+    input.removeAttribute('aria-invalid');
+    renderPhotos();
+  });
 }
 const period = document.getElementById('filter-period');
 if (period) {
