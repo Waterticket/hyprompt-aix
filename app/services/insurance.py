@@ -5,8 +5,8 @@ Update the values and checked_on together when the official product changes.
 """
 
 PRODUCT = {
-    'insurer': '하나손해보험',
-    'name': '원데이 전동킥보드(PM) 보험',
+    'insurer': 'A 손해보험',
+    'name': '[제휴] 원데이 전동킥보드(PM) 보험',
     'source_url': 'https://m.hanainsure.co.kr/honeQ/product/kickboard/kickboardIntro',
     'checked_on': '2026-12-02',
     'age': '만 19세 ~ 만 60세',
