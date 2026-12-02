@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import heading with context %}
+{% block content %}
+{% call heading('ACCIDENT RECORD','사고 기록','저장한 사고 상황과 첨부 사진을 확인하세요.') %}
+<a class="btn" href="{{ url_for('web.accidents') }}">{{ icon('arrow-left') }} 사고 신고로 돌아가기</a>
+{% endcall %}
+<section class="card">
+  <h2>{{ report.scooter_snapshot_json.nickname if report.scooter_snapshot_json else '기기 미지정' }}</h2>
+  <div class="line row"><b>사고 발생일</b><span>{{ report.occurred_on|dateko }}</span></div>
+  <div class="line row"><b>사고 위치</b><span>{{ report.location or '미입력' }}</span></div>
+  <div class="line"><b>사고 상황 · 메모</b><p class="prewrap">{{ report.notes or '미입력' }}</p></div>
+  <p class="mini muted mt">저장 시각 {{ report.created_at|dateko }} (서울)</p>
+  <div class="spacer"></div>
+  <h2>첨부한 사고 사진 · {{ report.images|length }}장</h2>
+  <div class="image-gallery">
+    {% for image in report.images %}
+    <a class="image-tile" href="{{ url_for('web.accident_image',report_id=report.id,image_id=image.id) }}" target="_blank" rel="noopener" aria-label="{{ image.filename }} 원본 보기 (새 창)">
+      <img src="{{ url_for('web.accident_image',report_id=report.id,image_id=image.id) }}" alt="사고 사진 {{ loop.index }}: {{ image.filename }}" loading="lazy">
+      <span class="image-caption">{{ image.filename }} · 원본 보기 {{ icon('external') }}</span>
+    </a>
+    {% else %}<p class="mini muted">첨부한 사진이 없습니다.</p>{% endfor %}
+  </div>
+  <div class="spacer"></div>
+  <button type="button" class="btn primary insurance-send" data-insurance-send>{{ icon('records') }} 점검 PDF A 보험사로 전송</button>
+  <p class="mini muted mt">시연용 기능으로 실제 파일은 전송하지 않습니다.</p>
+</section>
+{% include '_insurance_dialog.html' %}
+{% endblock %}

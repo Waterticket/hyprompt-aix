@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import heading,field,error_summary,csrf with context %}
+{% block content %}
+{{ heading('ACCIDENT REPORT','사고 신고','문자로 도움을 요청하고, 사고 현장과 기기 상태를 기록하세요.') }}
+<div class="grid two accident-actions">
+  <section class="card emergency-card" aria-labelledby="emergency-title">
+    <span class="tag red">긴급 신고</span>
+    <h2 id="emergency-title">119 신고</h2>
+    <p class="sub">아래 버튼을 누르면 신고 문구가 입력된 문자 앱이 열립니다.</p>
+    <p class="sms-preview">{{ sms_body }}</p>
+    <a class="btn emergency block" id="emergency-sms" href="{{ sms_url }}">{{ icon('message') }} 119 신고</a>
+    <p class="mini muted mt">수신번호: 01012345678 · 문자 앱에서 현재 위치를 수정한 뒤 직접 전송해주세요.</p>
+  </section>
+  <section class="card" aria-labelledby="insurance-title">
+    <span class="eyebrow">INSURANCE</span>
+    <h2 id="insurance-title">보험사에 점검 기록 전달</h2>
+    <p class="sub">사고 접수에 필요한 점검 기록을 전달하는 시연용 기능입니다.</p>
+    <div class="spacer"></div>
+    <button type="button" class="btn primary block insurance-send" data-insurance-send>{{ icon('records') }} 점검 PDF A 보험사로 전송</button>
+    <p class="mini muted mt">현재는 안내 팝업만 표시하며 실제 파일은 전송하지 않습니다.</p>
+  </section>
+</div>
+<div class="spacer"></div>
+{{ error_summary(errors) }}
+<div class="grid two">
+  <form class="card" method="post" enctype="multipart/form-data" action="{{ url_for('web.accident_create') }}" data-dirty id="accident-form">
+    {{ csrf() }}
+    <input type="hidden" name="scooter_id" value="{{ form.get('scooter_id','') }}">
+    <input type="hidden" name="submission_token" value="{{ form.submission_token }}">
+    <h2>사고 사진 · 기록 남기기</h2>
+    <p class="mini muted">{{ selected.nickname if selected else '기기 미지정' }} · 저장한 사진은 사고 기록에서 다시 볼 수 있습니다.</p>
+    <div class="spacer"></div>
+    {{ field('occurred_on','사고 발생일',form,errors,type='date',required=true) }}
+    {{ field('location','사고 위치',form,errors,maxlength=200,help='예: OO시 OO은행 앞 교차로') }}
+    <label class="field" for="notes">사고 상황 · 메모
+      <textarea id="notes" name="notes" rows="4" maxlength="2000" aria-describedby="notes-error">{{ form.get('notes','') }}</textarea>
+      <small class="field-error" id="notes-error">{{ errors.get('notes','') }}</small>
+    </label>
+    <section class="image-upload" aria-labelledby="images-label">
+      <label class="field" for="images"><span id="images-label">사고 사진 첨부 <span class="muted">(선택)</span></span>
+        <input type="file" id="images" name="images" accept="image/jpeg,image/png,image/webp" multiple data-photo-label="사고 사진" data-max-count="{{ max_images }}" data-max-bytes="{{ max_image_bytes }}" aria-describedby="images-help images-error" {% if errors.get('images') %}aria-invalid="true"{% endif %}>
+        <small id="images-help">JPEG·PNG·WebP · 최대 {{ max_images }}장 · 한 장당 5MB, 2,000만 화소 이하. 사진을 추가로 선택할 수 있습니다.</small>
+        <small class="field-error" id="images-error" role="alert">{{ errors.get('images','') }}</small>
+      </label>
+      {% if reselect_images %}<p class="notice" role="status">아직 저장되지 않았습니다. 첨부한 이미지를 다시 선택한 뒤 저장해주세요.</p>{% endif %}
+      <p class="mini muted" id="images-count" aria-live="polite">선택한 이미지가 없습니다.</p>
+      <div class="image-gallery" id="images-preview"></div>
+    </section>
+    <button type="submit" class="btn primary block">사고 기록 저장하기</button>
+  </form>
+  <aside class="card accident-records">
+    <h2>최근 사고 기록</h2>
+    <p class="mini muted">최근 저장한 기록을 최대 20건 표시합니다.</p>
+    {% for report in reports %}
+    <a class="record" href="{{ url_for('web.accident_detail',report_id=report.id) }}">
+      <span class="recordicon">{{ icon('accident') }}</span>
+      <div><b>{{ report.occurred_on|dateko }} · {{ report.scooter_snapshot_json.nickname if report.scooter_snapshot_json else '기기 미지정' }}</b><p class="mini muted">{{ report.location or '위치 미입력' }}</p></div>
+      <span class="tag">사진 {{ report.images|length }}장</span>
+    </a>
+    {% else %}<div class="empty"><p class="sub">저장한 사고 기록이 없습니다.</p><p class="mini muted">사진과 메모를 남기면 여기에 표시됩니다.</p></div>{% endfor %}
+  </aside>
+</div>
+{% include '_insurance_dialog.html' %}
+{% endblock %}

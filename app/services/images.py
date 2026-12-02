@@ -1,4 +1,4 @@
-"""Validate bounded inspection photos before adding them to the transaction."""
+"""Validate bounded photos before adding them to the transaction."""
 from io import BytesIO
 import warnings
 
@@ -13,6 +13,10 @@ IMAGE_TYPES = {'JPEG': 'image/jpeg', 'PNG': 'image/png', 'WEBP': 'image/webp'}
 
 
 def inspection_images(files, errors):
+    return uploaded_images(files, errors, InspectionImage)
+
+
+def uploaded_images(files, errors, image_model):
     uploads = [file for file in files if file.filename]
     if len(uploads) > MAX_IMAGES:
         errors['images'] = f'이미지는 최대 {MAX_IMAGES}장까지 첨부할 수 있습니다.'
@@ -43,5 +47,5 @@ def inspection_images(files, errors):
             return []
         filename = file.filename.replace('\\', '/').rsplit('/', 1)[-1]
         filename = ''.join(char for char in filename if char.isprintable())[:120] or '점검 사진'
-        images.append(InspectionImage(filename=filename, mimetype=mimetype, data=data))
+        images.append(image_model(filename=filename, mimetype=mimetype, data=data))
     return images

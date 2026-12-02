@@ -59,6 +59,24 @@ class InspectionImage(db.Model):
     # Keep photos in the same transaction and backup as their inspection.
     data = db.deferred(db.Column(db.LargeBinary, nullable=False))
 
+class AccidentReport(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    scooter_id = db.Column(db.Integer, db.ForeignKey('scooter.id'))
+    occurred_on = db.Column(db.Date, nullable=False)
+    location = db.Column(db.String(200), default='')
+    notes = db.Column(db.Text, default='')
+    scooter_snapshot_json = db.Column(db.JSON)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    submission_token = db.Column(db.String(512), unique=True, nullable=False)
+    images = db.relationship('AccidentImage', backref='report', cascade='all, delete-orphan', order_by='AccidentImage.id')
+
+class AccidentImage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    report_id = db.Column(db.Integer, db.ForeignKey('accident_report.id'), nullable=False, index=True)
+    filename = db.Column(db.String(120), nullable=False)
+    mimetype = db.Column(db.String(30), nullable=False)
+    data = db.deferred(db.Column(db.LargeBinary, nullable=False))
+
 class InspectionItem(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     inspection_id = db.Column(db.Integer, db.ForeignKey('inspection.id'), nullable=False)

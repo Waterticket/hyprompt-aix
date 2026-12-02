@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import heading with context %}
+{% block content %}
+{{ heading('RIDE WITH CARE','보험 가입','킥보드를 타는 하루, 필요한 보장을 확인하세요.') }}
+<article class="insurance-product" aria-labelledby="product-name">
+  <header class="insurance-product-header"><span>{{ product.insurer }}</span><h2 id="product-name">{{ product.name }}</h2></header>
+  <section class="insurance-hero" aria-label="보험 핵심 안내">
+    <div class="insurance-hero-copy">
+      <span class="insurance-badge">하루만 타도, 든든하게</span>
+      <h3>오늘 하루 안전한<br>킥보드 이용을 위해!</h3>
+      <p class="insurance-highlight">필요한 날에 간편하게 가입</p>
+      <p class="sub">킥보드 타기 전, 1일 보장으로 준비하세요.</p>
+      <p class="insurance-benefit">상해사망·후유장해 <strong>최대 2,000만원</strong></p>
+      <p class="mini muted">가입예시 기준 · 담보별 보장 한도와 조건은 아래에서 확인</p>
+    </div>
+    <div class="insurance-art" aria-hidden="true"><span class="insurance-shield">{{ icon('shield') }}</span>{% include '_scooter.html' %}<span class="insurance-road"></span></div>
+  </section>
+  <div class="insurance-accordions">
+    <details class="insurance-accordion" id="insurance-guide">
+      <summary>가입안내<span class="insurance-chevron" aria-hidden="true"></span></summary>
+      <div class="insurance-panel">
+        <dl class="insurance-facts"><div><dt>가입대상</dt><dd>{{ product.age }}</dd></div><div><dt>보험기간</dt><dd>{{ product.period }}</dd></div><div><dt>보험 납입주기</dt><dd>{{ product.payment }}</dd></div></dl>
+        <p class="mini muted">순수보장형 상품으로 만기환급금이 없습니다.</p>
+      </div>
+    </details>
+    <details class="insurance-accordion" id="insurance-coverage">
+      <summary>보장내용<span class="insurance-chevron" aria-hidden="true"></span></summary>
+      <div class="insurance-panel">
+        <table class="insurance-table"><caption class="sr-only">보험 담보별 보장내용</caption><thead><tr><th scope="col">담보</th><th scope="col">보장내용</th></tr></thead><tbody>{% for coverage in product.coverages %}<tr><th scope="row">{{ coverage.name }}</th><td>{{ coverage.description }}</td></tr>{% endfor %}</tbody></table>
+        <p class="mini muted mt">약관의 핵심 내용을 요약한 안내입니다. 지급 조건과 보장 제외 사항은 보험사 약관을 확인해주세요.</p>
+      </div>
+    </details>
+    <details class="insurance-accordion" id="insurance-example">
+      <summary>가입예시<span class="insurance-chevron" aria-hidden="true"></span></summary>
+      <div class="insurance-panel">
+        <div class="insurance-premium"><span>1일 총 보험료 · 가입예시</span><strong>{{ product.example_premium }}</strong></div>
+        <table class="insurance-table insurance-amounts"><caption class="sr-only">가입예시의 담보별 가입금액</caption><thead><tr><th scope="col">담보</th><th scope="col">가입금액</th></tr></thead><tbody>{% for coverage in product.coverages %}<tr><th scope="row">{{ coverage.name }}{{ ' (치아파절 제외)' if coverage.name=='골절진단비' }}</th><td>{{ coverage.amount }}</td></tr>{% endfor %}</tbody></table>
+        <p class="mini muted mt">공식 페이지의 가입예시이며 실제 보험료와 보장은 가입 조건에 따라 확인해야 합니다. PM 배상책임은 자기부담금 5만원, 상해입원일당은 1일 ~ 180일 기준입니다.</p>
+      </div>
+    </details>
+    <details class="insurance-accordion" id="insurance-notices">
+      <summary>알아두실 사항<span class="insurance-chevron" aria-hidden="true"></span></summary>
+      <div class="insurance-panel insurance-notices">
+        {% for notice in product.notices %}<section><h3>{{ notice.title }}</h3><p>{{ notice.text }}</p></section>{% endfor %}
+        <a class="source-link" href="{{ product.source_url }}" target="_blank" rel="noopener noreferrer">보험사 상품 안내·유의사항 전체 보기 {{ icon('external') }}</a>
+      </div>
+    </details>
+  </div>
+</article>
+<div class="insurance-source"><p>{{ product.insurer }} 공식 상품 안내 기준 · 확인일 <time datetime="{{ product.checked_on }}">{{ product.checked_on }}</time></p><a class="source-link" href="{{ product.source_url }}" target="_blank" rel="noopener noreferrer">공식 상품 안내 보기 {{ icon('external') }}</a></div>
+<div class="insurance-join-bar"><div class="insurance-join-inner"><p><span>{{ product.insurer }}</span><strong>{{ product.name }}</strong></p><button type="button" class="btn primary insurance-join" data-insurance-join>가입하기 {{ icon('arrow-right') }}</button></div></div>
+<dialog id="insurance-join-dialog" aria-labelledby="insurance-join-message"><h2 id="insurance-join-message">보험 가입 화면으로 이동합니다</h2><form method="dialog" class="actions"><button type="submit" class="btn primary" autofocus>확인</button></form></dialog>
+{% endblock %}

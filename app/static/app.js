@@ -46,7 +46,10 @@ if (inspection) {
     inspection.elements.notes.required = issue;
   };
   inspection.addEventListener('change', update); update();
+}
 
+const photoForm = inspection || document.getElementById('accident-form');
+if (photoForm) {
   const input = document.getElementById('images');
   const preview = document.getElementById('images-preview');
   const error = document.getElementById('images-error');
@@ -62,7 +65,7 @@ if (inspection) {
       const tile = document.createElement('div'); tile.className = 'image-tile';
       const image = document.createElement('img');
       const url = URL.createObjectURL(file); previewUrls.push(url);
-      image.src = url; image.alt = `선택한 점검 사진 ${index + 1}: ${file.name}`;
+      image.src = url; image.alt = `선택한 ${input.dataset.photoLabel || '점검 사진'} ${index + 1}: ${file.name}`;
       const name = document.createElement('span'); name.className = 'image-caption'; name.textContent = file.name;
       const remove = document.createElement('button');
       remove.type = 'button'; remove.className = 'btn'; remove.textContent = '삭제';
@@ -94,6 +97,12 @@ if (inspection) {
     renderPhotos();
   });
 }
+const insuranceDialog = document.getElementById('insurance-confirm');
+document.querySelectorAll('[data-insurance-send]').forEach(button => {
+  button.addEventListener('click', () => insuranceDialog.showModal());
+});
+const insuranceJoinDialog = document.getElementById('insurance-join-dialog');
+document.querySelector('[data-insurance-join]')?.addEventListener('click', () => insuranceJoinDialog.showModal());
 const period = document.getElementById('filter-period');
 if (period) {
   const update = () => {

@@ -6,8 +6,8 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from itsdangerous import URLSafeSerializer, BadSignature
 from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import IntegrityError
-from .models import db, Scooter, MaintenanceSchedule, Inspection, InspectionItem, InspectionImage, BatteryReplacement, HistoryAnnotation, ScheduleChange, utcnow
-from .services.images import inspection_images, MAX_IMAGES, MAX_IMAGE_BYTES
+from .models import db, Scooter, MaintenanceSchedule, Inspection, InspectionItem, InspectionImage, AccidentReport, AccidentImage, BatteryReplacement, HistoryAnnotation, ScheduleChange, utcnow
+from .services.images import inspection_images, uploaded_images, MAX_IMAGES, MAX_IMAGE_BYTES
 from .services.core import today, next_due, aggregate, battery_for, recalls_for, records_for, parse_filters, annotations, RESULTS, WEEKDAYS, ITEMS
 
 bp = Blueprint('web', __name__)
@@ -52,7 +52,7 @@ def common():
 def select_scooter():
     s = selected_scooter()
     dest = request.args.get('destination', 'dashboard')
-    if dest not in ('dashboard', 'scooters', 'inspection_new', 'records', 'centers'):
+    if dest not in ('dashboard', 'scooters', 'inspection_new', 'records', 'centers', 'accidents', 'insurance'):
         dest = 'dashboard'
     return go(dest, scooter_id=s.id if s else None)
 
@@ -67,6 +67,11 @@ def dashboard():
 @bp.get('/scooters')
 def scooters():
     return render_template('scooters.html', title='내 킥보드', nav='scooters')
+
+@bp.get('/insurance')
+def insurance():
+    from .services.insurance import PRODUCT
+    return render_template('insurance.html', title='보험 가입', nav='insurance', product=PRODUCT)
 
 @bp.get('/scooters/<int:scooter_id>')
 def scooter_detail(scooter_id):
@@ -377,10 +382,83 @@ def catalog(name):
         abort(404)
     return current_app.config['FIXTURES'][key]
 
+def accident_serializer():
+    return URLSafeSerializer(current_app.secret_key, salt='accident-submission')
+
+
+def accident_form(form=None, errors=None, status=200):
+    s = selected_scooter()
+    f = dict(form) if form is not None else {'occurred_on': today().isoformat(), 'scooter_id': str(s.id) if s else ''}
+    f.setdefault('submission_token', accident_serializer().dumps({'nonce': secrets.token_hex(16), 'session': session['csrf_token']}))
+    sms_body = '[킥보드 사고 신고] 현재위치: OO시 OO은행 근처, 구급차 필요합니다.'
+    reports = AccidentReport.query.order_by(AccidentReport.created_at.desc(), AccidentReport.id.desc()).limit(20).all()
+    return render_template('accidents.html', title='사고 신고', nav='accidents', form=f, errors=errors or {},
+                           sms_url='sms:01012345678?body=' + quote(sms_body, safe=''), sms_body=sms_body,
+                           reports=reports, max_images=MAX_IMAGES, max_image_bytes=MAX_IMAGE_BYTES,
+                           reselect_images=any(file.filename for file in request.files.getlist('images'))), status
+
+
+@bp.get('/accidents')
+def accidents():
+    return accident_form()
+
+
+@bp.post('/accidents')
+def accident_create():
+    f, errors = request.form, {}
+    token = f.get('submission_token', '')
+    try:
+        if accident_serializer().loads(token)['session'] != session['csrf_token']:
+            raise BadSignature('wrong session')
+    except (BadSignature, KeyError):
+        abort(400, description='사고 입력 정보가 만료되었습니다. 사고 신고 메뉴에서 다시 시작해주세요.')
+    existing = AccidentReport.query.filter_by(submission_token=token).first()
+    if existing:
+        return go('accident_detail', report_id=existing.id)
+    s = None
+    if f.get('scooter_id'):
+        try:
+            s = get_scooter(int(f['scooter_id']), active=True)
+        except ValueError:
+            abort(400, description='올바른 기기를 선택해주세요.')
+    day = input_date(f, 'occurred_on', errors, required=True)
+    location = input_text(f, 'location', 200, errors)
+    notes = input_text(f, 'notes', 2000, errors)
+    images = uploaded_images(request.files.getlist('images'), errors, AccidentImage)
+    if errors:
+        return accident_form(f, errors, 422)
+    report = AccidentReport(scooter_id=s.id if s else None, occurred_on=day, location=location, notes=notes,
+                            scooter_snapshot_json=s.snapshot() if s else None, submission_token=token, images=images)
+    db.session.add(report)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        existing = AccidentReport.query.filter_by(submission_token=token).first()
+        if not existing:
+            raise
+        return go('accident_detail', report_id=existing.id)
+    flash('사고 기록과 첨부 사진을 저장했습니다.')
+    return go('accident_detail', report_id=report.id)
+
+
+@bp.get('/accidents/<int:report_id>')
+def accident_detail(report_id):
+    report = db.get_or_404(AccidentReport, report_id)
+    return render_template('accident_detail.html', title='사고 기록', nav='accidents', report=report)
+
+
+@bp.get('/accidents/<int:report_id>/images/<int:image_id>')
+def accident_image(report_id, image_id):
+    image = db.first_or_404(db.select(AccidentImage).filter_by(id=image_id, report_id=report_id))
+    return send_file(BytesIO(image.data), mimetype=image.mimetype, download_name=image.filename)
+
 def recover_form(message):
     f = request.form
     endpoint = request.endpoint
     errors = {'_save': message}
+    if endpoint == 'web.accident_create':
+        return accident_form(f, errors, 503)
     if endpoint in ('web.scooter_create','web.scooter_edit'):
         s = db.session.get(Scooter, request.view_args.get('scooter_id')) if endpoint.endswith('edit') else None
         return scooter_form(s, errors, f, 503)

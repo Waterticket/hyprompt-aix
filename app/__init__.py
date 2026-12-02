@@ -50,7 +50,7 @@ def create_app(config=None):
     def protect_forms():
         if request.blueprint == 'pwa':
             return
-        if request.endpoint != 'web.inspection_create':
+        if request.endpoint not in ('web.inspection_create', 'web.accident_create'):
             request.max_content_length = 128 * 1024
         session.setdefault('csrf_token', secrets.token_hex(32))
         if request.method == 'POST':
@@ -83,7 +83,7 @@ def create_app(config=None):
     def error_page(error):
         message = error.description if error.code in (400, 404) else '요청을 처리하지 못했습니다. 입력 내용을 확인하고 다시 시도해주세요.'
         if error.code == 413:
-            message = '첨부 용량이 너무 큽니다. 점검 이미지는 최대 5장, 한 장당 5MB 이하로 선택해주세요.'
+            message = '첨부 용량이 너무 큽니다. 이미지는 최대 5장, 한 장당 5MB 이하로 선택해주세요.'
         return render_template('error.html', title=f'{error.code} · 요청을 확인해주세요', message=message), error.code
 
     @app.cli.command('init-db')
