@@ -23,3 +23,9 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:28px;width:min(48
 .map-placeholder .icon{width:44px;height:44px;stroke-width:1.5}
 summary>.icon{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 .btn{white-space:nowrap}
+.pwa-install:has(> :not([hidden])){margin-top:24px}
+.pwa-install details{max-width:540px}
+.offline-page{max-width:680px;margin:10vh auto;padding:24px}
+.offline-page .actions{justify-content:center}
+@media(display-mode:standalone){.topbar{padding-top:max(16px,env(safe-area-inset-top))}.sidebar{padding-top:max(32px,env(safe-area-inset-top))}}
+@media(max-width:640px){.topbar,.content{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}.bottomnav{padding-left:max(5px,env(safe-area-inset-left));padding-right:max(5px,env(safe-area-inset-right))}.content{padding-bottom:calc(125px + env(safe-area-inset-bottom))}}

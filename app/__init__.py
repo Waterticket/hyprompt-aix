@@ -42,10 +42,14 @@ def create_app(config=None):
         app.config['FIXTURES'], app.config['FIXTURE_ERRORS'] = load_fixtures(app.config['DATA_DIR'])
     from .routes import bp
     app.register_blueprint(bp)
+    from .pwa import init_pwa
+    init_pwa(app)
     app.jinja_env.filters['dateko'] = localtime
 
     @app.before_request
     def protect_forms():
+        if request.blueprint == 'pwa':
+            return
         session.setdefault('csrf_token', secrets.token_hex(32))
         if request.method == 'POST':
             if not hmac.compare_digest(session['csrf_token'].encode(), request.form.get('csrf_token', '').encode()):

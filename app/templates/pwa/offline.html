@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#006c5b">
+  <title>연결 확인 · 킥로그</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=pwa_version) }}">
+</head>
+<body>
+  <main class="offline-page">
+    <div class="card onboarding">
+      <img src="{{ url_for('static', filename='icons/icon-192.png', v=pwa_version) }}" width="80" height="80" alt="">
+      <p class="eyebrow">KICKLOG</p>
+      <h1>인터넷 연결을 확인해주세요</h1>
+      <p class="sub">킥로그의 기기 정보와 점검 기록을 불러오려면 서버에 연결해야 합니다.</p>
+      <p class="sub">연결이 복구되면 다시 시도해주세요. 오프라인에서는 기록을 조회하거나 저장할 수 없습니다.</p>
+      <div class="actions mt">
+        <button class="btn primary" type="button" onclick="window.location.reload()">다시 시도</button>
+        <a class="btn" href="{{ url_for('web.dashboard') }}">대시보드로</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

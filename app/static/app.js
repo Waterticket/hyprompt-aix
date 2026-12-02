@@ -10,6 +10,12 @@ window.addEventListener('beforeunload', event => {
 });
 document.querySelectorAll('form[method="post"]').forEach(form => {
   form.addEventListener('submit', event => {
+    if (!navigator.onLine) {
+      event.preventDefault();
+      const status = document.getElementById('connection-status');
+      if (status) { status.hidden = false; status.scrollIntoView({ block: 'nearest' }); }
+      return;
+    }
     if (form.dataset.submitting) { event.preventDefault(); return; }
     dirty = false;
     form.dataset.submitting = 'true';

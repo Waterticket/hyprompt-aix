@@ -1,0 +1,82 @@
+{
+  "scanned": "2026-11-26",
+  "mode": "audit",
+  "scope": "app",
+  "genre": "modern-minimal (inferred)",
+  "reference": {
+    "path": "docs/[12주차]팀활동지_HYPROMPT.pdf",
+    "page": 4
+  },
+  "findings": {
+    "fonts": "System Korean sans stack, app/static/app.css:2",
+    "palette": "--green #006c5b, --dark #143c35, app/static/app.css:2",
+    "framework": "Flask / Jinja2, app/__init__.py:14",
+    "motion": "Progress width transition, app/static/app.css:2",
+    "spacing": "Mixed fixed px values, app/static/app.css:2"
+  },
+  "preserve": [
+    "Green identity",
+    "Four intended jobs: device, inspection, repair centers, records",
+    "Inspection outcomes including unknown",
+    "Saved history and PDF export"
+  ],
+  "introduce": [],
+  "pages": [
+    {
+      "route": "/",
+      "file": "app/templates/dashboard.html",
+      "kind": "app screen"
+    },
+    {
+      "route": "/scooters",
+      "file": "app/templates/scooters.html",
+      "kind": "app screen"
+    },
+    {
+      "route": "/scooters/new",
+      "file": "app/templates/scooter_form.html",
+      "kind": "app screen"
+    },
+    {
+      "route": "/scooters/<id>",
+      "file": "app/templates/scooter_detail.html",
+      "kind": "app screen"
+    },
+    {
+      "route": "/inspections/new",
+      "file": "app/templates/inspection.html",
+      "kind": "app screen"
+    },
+    {
+      "route": "/records",
+      "file": "app/templates/records.html",
+      "kind": "app screen"
+    },
+    {
+      "route": "/records/<kind>/<id>",
+      "file": "app/templates/record_detail.html",
+      "kind": "app screen"
+    },
+    {
+      "route": "/repair-centers",
+      "file": "app/templates/centers.html",
+      "kind": "app screen"
+    }
+  ],
+  "verification": {
+    "source": "Isolated in-memory SQLite server on localhost:5086; one explicitly labelled review device, no records",
+    "rendered": [
+      "/",
+      "/inspections/new",
+      "/records",
+      "/repair-centers"
+    ],
+    "screenshots": 20,
+    "application_files_changed": false,
+    "limits": [
+      "No live location/map authentication",
+      "Empty record state rendered; populated record markup inspected",
+      "Registration and detail inspected in source, not live render"
+    ]
+  }
+}
