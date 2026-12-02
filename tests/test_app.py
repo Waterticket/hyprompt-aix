@@ -100,7 +100,8 @@ def test_schedule_examples_and_seoul_boundary(app,client):
     register(client,nickname='지연 점검')
     # A device registered November 29 has its first due date on the same day.
     app.config['CLOCK']=lambda:datetime(2026,12,2,3,tzinfo=timezone.utc)
-    assert '3일 지났어요' in client.get('/?scooter_id=2').text
+    with app.app_context(): assert next_due(db.session.get(Scooter,2))==date(2026,11,29)
+    assert '3일 지났어요' not in client.get('/?scooter_id=2').text
     client.post('/inspections',data=inspection_data(client,2,inspected_on='2026-12-02',tire='issue',notes='타이어 손상'))
     with app.app_context(): assert next_due(db.session.get(Scooter,2))==date(2026,12,6)
     client.post('/scooters/2/schedule',data=dict(csrf_token=csrf(client),weekday='2'))

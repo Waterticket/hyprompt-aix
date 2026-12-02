@@ -33,6 +33,11 @@ window.addEventListener('pageshow', () => {
   });
 });
 document.getElementById('form-errors')?.focus();
+const scooterSelectDialog = document.getElementById('scooter-select-dialog');
+document.querySelector('[data-scooter-change]')?.addEventListener('click', event => {
+  event.preventDefault();
+  scooterSelectDialog.showModal();
+});
 const inspection = document.getElementById('inspection-form');
 if (inspection) {
   const update = () => {

@@ -1,0 +1,15 @@
+<dialog id="scooter-select-dialog" aria-labelledby="scooter-select-title">
+  <h2 id="scooter-select-title">킥보드 변경</h2>
+  <div class="scooter-options">
+    {% for s in registered_scooters %}
+    <a class="scooter-option" href="{{ url_for('web.select_scooter', scooter_id=s.id, destination='dashboard') }}"{% if selected.id==s.id %} aria-current="true"{% endif %}>
+      <span><strong>{{ s.nickname }}</strong><small class="muted">{{ s.manufacturer }} · {{ s.model }}</small></span>
+      {% if selected.id==s.id %}<span class="tag">선택한 기기</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('web.scooter_new') }}">킥보드 등록</a>
+    <form method="dialog"><button type="submit" class="btn" autofocus>닫기</button></form>
+  </div>
+</dialog>

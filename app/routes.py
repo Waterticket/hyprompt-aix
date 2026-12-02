@@ -56,9 +56,8 @@ def select_scooter():
 def dashboard():
     s = selected_scooter()
     records = records_for(dict(scooter_id=s.id if s else None, type='', start=None, end=None))
-    month = records_for(dict(scooter_id=None, type='', start=today().replace(day=1), end=today()))
     latest = max(s.inspections, key=lambda x: (x.inspected_on, x.created_at, x.id)) if s and s.inspections else None
-    return render_template('dashboard.html', title='대시보드', nav='dashboard', records=records[:3], month_count=len(month), latest=latest)
+    return render_template('dashboard.html', title='대시보드', nav='dashboard', records=records[:3], latest=latest)
 
 @bp.get('/scooters')
 def scooters():
