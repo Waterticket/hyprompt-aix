@@ -114,7 +114,7 @@ def test_schedule_examples_and_seoul_boundary(app,client):
     assert three_months_before(date(2026,5,31))==date(2026,2,28)
 
 
-def test_battery_events_archive_filters_and_annotations(app,client):
+def test_battery_events_filters_and_annotations(app,client):
     register(client,initial_replaced_on='2026-11-01')
     token=csrf(client)
     assert client.post('/scooters/1/battery-replacements',data=dict(csrf_token=token,replaced_on='2026-11-26')).status_code==422
@@ -134,12 +134,9 @@ def test_battery_events_archive_filters_and_annotations(app,client):
     assert '교체용 팩' not in page # detail-only field
     assert '2026.11.25' in page and '2026.11.10' not in page
     assert client.get('/records?period=custom&start=2026-11-25&end=2026-11-01').status_code==400
-    assert client.post('/scooters/1/archive',data=dict(csrf_token=token)).status_code==400
-    assert client.post('/scooters/1/archive',data=dict(csrf_token=token,confirm_archive='yes')).status_code==303
     assert client.get('/records/inspection/1').status_code==200
-    assert '선택한 조건의 기록이 없습니다.' in client.get('/records?period=all&scooter_id=').text
-    assert '2026.11.25' in client.get('/records?period=all&scooter_id=&include_archived=1').text
-    assert client.get('/records/export.pdf?period=all&scooter_id=1&include_archived=1').status_code==200
+    assert '2026.11.25' in client.get('/records?period=all&scooter_id=').text
+    assert client.get('/records/export.pdf?period=all&scooter_id=1').status_code==200
 
 
 def test_pdf_pagination_korean_and_filter(app,client,tmp_path):
@@ -209,3 +206,37 @@ def test_pdf_failure_preserves_query(app, client, monkeypatch):
     monkeypatch.setattr(pdf,'export_records',broken)
     response=client.get('/records/export.pdf?period=all&type=inspection')
     assert response.status_code==503 and '조회 조건은 유지됩니다' in response.text
+
+
+def test_archive_removed_and_legacy_devices_remain_manageable(app, client):
+    register(client, nickname='기존 기기', initial_replaced_on='2026-11-01')
+    client.post('/inspections', data=inspection_data(client, notes='기존 점검 기록'))
+    # Existing databases may still contain timestamps from the removed feature.
+    with app.app_context():
+        db.session.get(Scooter, 1).archived_at = datetime(2026, 11, 25, tzinfo=timezone.utc)
+        db.session.commit()
+    with client.session_transaction() as session:
+        session.pop('selected_id', None)
+    assert '기존 기기' in client.get('/scooters').text
+    assert '기존 기기' in client.get('/').text
+    detail = client.get('/scooters/1').text
+    assert '기기 보관' not in detail and '/archive' not in detail
+    assert '보관 기기' not in detail and '보관한 기기' not in detail
+    assert '기기 정보 수정' in detail and '배터리 교체 기록 추가' in detail
+    assert '일정 변경' in detail
+    token = csrf(client)
+    assert client.post('/scooters/1/archive', data=dict(csrf_token=token, confirm_archive='yes')).status_code == 404
+    assert client.get('/scooters/1/edit').status_code == 200
+    edit = dict(csrf_token=token, nickname='수정한 기기', manufacturer='Xiaomi', model='M365', weekday='6', initial_replaced_on='2026-11-01')
+    assert client.post('/scooters/1/edit', data=edit).status_code == 303
+    assert client.post('/scooters/1/schedule', data=dict(csrf_token=token, weekday='2')).status_code == 303
+    assert client.post('/scooters/1/battery-replacements', data=dict(csrf_token=token, replaced_on='2026-11-25')).status_code == 303
+    assert client.post('/inspections', data=inspection_data(client)).status_code == 303
+    records = client.get('/records?period=all&scooter_id=').text
+    assert 'include_archived' not in records and '보관 기기 포함' not in records
+    assert '2026.11.01' in records and '2026.11.25' in records
+    assert '기존 점검 기록' in client.get('/records/inspection/1').text
+    response = client.get('/records/export.pdf?period=all&scooter_id=')
+    assert response.status_code == 200
+    pdf_text = ''.join(page.extract_text() for page in PdfReader(BytesIO(response.data)).pages)
+    assert '총 4건' in pdf_text and '보관 기기' not in pdf_text

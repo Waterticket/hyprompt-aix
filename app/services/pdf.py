@@ -43,7 +43,7 @@ def export_records(rows, filters, include_notes=False):
         return Paragraph(escape(str(text)).replace('\n','<br/>'), styles[style])
     story = [p('킥로그 · 관리 기록', 'title'), p(f'생성시각 {localtime(utcnow())} · 총 {len(rows)}건 · 표시 시간대 Asia/Seoul', 'small')]
     scope = f"기간 {filters['start'] or '전체'} ~ {filters['end'] or '전체'} / 유형 { {'inspection':'정기점검','battery':'배터리 교체'}.get(filters['type'],'전체')}"
-    story += [p(scope, 'small'), p('기기 범위: ' + ('선택 기기' if filters['scooter_id'] else '전체 기기') + (' · 보관 기기 포함' if filters['include_archived'] else ''), 'small'), p('데이터 출처: 사용자가 직접 입력한 점검·교체 이력. 공식 안전 인증 자료가 아닙니다.', 'small'), p('발견 사항·관리 메모: ' + ('포함' if include_notes else '제외') + ' · 정정 메모는 원본과 함께 포함', 'small'), p('사용자가 입력한 관리 기록입니다. 전문 점검 확인서나 보험 보상 확정 문서가 아닙니다.', 'small'), HRFlowable(width='100%', color=colors.HexColor('#cedbd2')), Spacer(1,10)]
+    story += [p(scope, 'small'), p('기기 범위: ' + ('선택 기기' if filters['scooter_id'] else '전체 기기'), 'small'), p('데이터 출처: 사용자가 직접 입력한 점검·교체 이력. 공식 안전 인증 자료가 아닙니다.', 'small'), p('발견 사항·관리 메모: ' + ('포함' if include_notes else '제외') + ' · 정정 메모는 원본과 함께 포함', 'small'), p('사용자가 입력한 관리 기록입니다. 전문 점검 확인서나 보험 보상 확정 문서가 아닙니다.', 'small'), HRFlowable(width='100%', color=colors.HexColor('#cedbd2')), Spacer(1,10)]
     for row in rows:
         r, kind, snapshot = row['record'], row['type'], row['snapshot']
         story.append(p(f"{localtime(row['date'])} · {'정기점검' if kind == 'inspection' else '배터리 교체'} · {snapshot['nickname']}", 'heading'))

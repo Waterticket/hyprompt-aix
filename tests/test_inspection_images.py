@@ -38,8 +38,6 @@ def test_photos_persist_with_record_and_after_restart(app, client):
         assert 'no-store' in response.headers['Cache-Control']
         with Image.open(BytesIO(response.data)) as image:
             assert image.size == (32, 24)
-    # Photos remain accessible when their device is archived.
-    client.post('/scooters/1/archive', data={'csrf_token': csrf(client), 'confirm_archive': 'yes'})
     assert client.get('/records/inspection/1/images/1').status_code == 200
     with restarted.app_context():
         db.session.remove()

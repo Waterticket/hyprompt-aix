@@ -6,7 +6,7 @@ from flask import Blueprint, abort, current_app, flash, redirect, render_templat
 from itsdangerous import URLSafeSerializer, BadSignature
 from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import IntegrityError
-from .models import db, Scooter, MaintenanceSchedule, Inspection, InspectionItem, InspectionImage, AccidentReport, AccidentImage, BatteryReplacement, HistoryAnnotation, ScheduleChange, utcnow
+from .models import db, Scooter, MaintenanceSchedule, Inspection, InspectionItem, InspectionImage, AccidentReport, AccidentImage, BatteryReplacement, HistoryAnnotation, ScheduleChange
 from .services.images import inspection_images, uploaded_images, MAX_IMAGES, MAX_IMAGE_BYTES
 from .services.core import today, next_due, aggregate, battery_for, recalls_for, records_for, parse_filters, annotations, RESULTS, WEEKDAYS, ITEMS
 
@@ -15,25 +15,21 @@ bp = Blueprint('web', __name__)
 def go(endpoint, **kwargs):
     return redirect(url_for('web.' + endpoint, **kwargs), code=303)
 
-def get_scooter(scooter_id, active=False):
-    s = db.get_or_404(Scooter, scooter_id)
-    if active and s.archived_at:
-        abort(400, description='보관된 기기입니다. 과거 기록은 점검기록에서 확인할 수 있습니다.')
-    return s
+def get_scooter(scooter_id):
+    return db.get_or_404(Scooter, scooter_id)
 
 def selected_scooter():
     explicit = request.args.get('scooter_id')
     if explicit:
         try:
-            s = get_scooter(int(explicit), active=request.endpoint not in ('web.records', 'web.export_pdf'))
+            s = get_scooter(int(explicit))
         except ValueError:
             abort(404)
-        if not s.archived_at:
-            session['selected_id'] = s.id
+        session['selected_id'] = s.id
         return s
     s = db.session.get(Scooter, session.get('selected_id')) if session.get('selected_id') else None
-    if not s or s.archived_at:
-        s = Scooter.query.filter_by(archived_at=None).order_by(Scooter.id).first()
+    if not s:
+        s = Scooter.query.order_by(Scooter.id).first()
         session['selected_id'] = s.id if s else None
     return s
 
@@ -43,7 +39,7 @@ def common():
         s = selected_scooter()
     except HTTPException:
         s = None
-    return dict(active_scooters=Scooter.query.filter_by(archived_at=None).order_by(Scooter.id).all(), selected=s,
+    return dict(registered_scooters=Scooter.query.order_by(Scooter.id).all(), selected=s,
                 today=today(), weekdays=WEEKDAYS, results=RESULTS, items=ITEMS,
                 csrf_token=session.get('csrf_token', ''), fixture_errors=current_app.config['FIXTURE_ERRORS'],
                 next_due=next_due, battery_for=battery_for, recalls_for=recalls_for)
@@ -59,8 +55,8 @@ def select_scooter():
 @bp.get('/')
 def dashboard():
     s = selected_scooter()
-    records = records_for(dict(scooter_id=s.id if s else None, type='', start=None, end=None, include_archived=False))
-    month = records_for(dict(scooter_id=None, type='', start=today().replace(day=1), end=today(), include_archived=True))
+    records = records_for(dict(scooter_id=s.id if s else None, type='', start=None, end=None))
+    month = records_for(dict(scooter_id=None, type='', start=today().replace(day=1), end=today()))
     latest = max(s.inspections, key=lambda x: (x.inspected_on, x.created_at, x.id)) if s and s.inspections else None
     return render_template('dashboard.html', title='대시보드', nav='dashboard', records=records[:3], month_count=len(month), latest=latest)
 
@@ -76,8 +72,7 @@ def insurance():
 @bp.get('/scooters/<int:scooter_id>')
 def scooter_detail(scooter_id):
     s = get_scooter(scooter_id)
-    if not s.archived_at:
-        session['selected_id'] = s.id
+    session['selected_id'] = s.id
     changes = ScheduleChange.query.filter_by(scooter_id=s.id).order_by(ScheduleChange.id.desc()).all()
     return render_template('scooter_detail.html', title='내 킥보드', nav='scooters', scooter=s, changes=changes, errors={}, form={})
 
@@ -176,7 +171,7 @@ def scooter_create():
 
 @bp.route('/scooters/<int:scooter_id>/edit', methods=['GET','POST'])
 def scooter_edit(scooter_id):
-    s = get_scooter(scooter_id, active=True)
+    s = get_scooter(scooter_id)
     if request.method == 'GET':
         return scooter_form(s)
     f, errors = request.form, {}
@@ -202,23 +197,12 @@ def scooter_edit(scooter_id):
     flash('기기 정보를 저장했습니다.')
     return go('scooter_detail', scooter_id=s.id)
 
-@bp.post('/scooters/<int:scooter_id>/archive')
-def scooter_archive(scooter_id):
-    s = get_scooter(scooter_id, active=True)
-    if request.form.get('confirm_archive') != 'yes':
-        abort(400, description='보관 확인을 선택해주세요.')
-    s.archived_at = utcnow()
-    db.session.commit()
-    session.pop('selected_id', None)
-    flash('기기를 보관했습니다. 과거 기록은 계속 확인할 수 있습니다.')
-    return go('scooters')
-
 def detail_form_error(s, errors, status=422):
     return render_template('scooter_detail.html', title='내 킥보드', nav='scooters', scooter=s, changes=ScheduleChange.query.filter_by(scooter_id=s.id).all(), errors=errors, form=request.form), status
 
 @bp.post('/scooters/<int:scooter_id>/schedule')
 def scooter_schedule(scooter_id):
-    s, errors = get_scooter(scooter_id, active=True), {}
+    s, errors = get_scooter(scooter_id), {}
     weekday, due = schedule_data(request.form, errors, s.schedule)
     if errors:
         return detail_form_error(s, errors)
@@ -229,7 +213,7 @@ def scooter_schedule(scooter_id):
 
 @bp.post('/scooters/<int:scooter_id>/battery-replacements')
 def battery_create(scooter_id):
-    s, errors = get_scooter(scooter_id, active=True), {}
+    s, errors = get_scooter(scooter_id), {}
     day = input_date(request.form, 'replaced_on', errors, required=True)
     data = {k:input_text(request.form, k, n, errors) for k,n in [('battery_model',100),('center_name',100),('notes',2000)]}
     if errors:
@@ -261,7 +245,7 @@ def inspection_new():
 def inspection_create():
     f, errors = request.form, {}
     try:
-        s = get_scooter(int(f.get('scooter_id', '')), active=True)
+        s = get_scooter(int(f.get('scooter_id', '')))
     except ValueError:
         abort(400, description='점검할 기기를 선택해주세요.')
     token = f.get('submission_token', '')
@@ -322,7 +306,6 @@ def records():
     except ValueError:
         abort(400, description='올바른 페이지를 선택해주세요.')
     export_args = {k:v for k,v in filters.items() if v is not None}
-    export_args['include_archived'] = '1' if filters['include_archived'] else ''
     export_args['scooter_id'] = filters['scooter_id'] or ''
     return render_template('records.html', title='점검기록', nav='records', filters=filters, rows=rows[(page-1)*20:page*20], count=len(rows), page=page, export_query=urlencode(export_args), all_scooters=Scooter.query.order_by(Scooter.id).all())
 
@@ -418,7 +401,7 @@ def accident_create():
     s = None
     if f.get('scooter_id'):
         try:
-            s = get_scooter(int(f['scooter_id']), active=True)
+            s = get_scooter(int(f['scooter_id']))
         except ValueError:
             abort(400, description='올바른 기기를 선택해주세요.')
     day = input_date(f, 'occurred_on', errors, required=True)
@@ -465,7 +448,7 @@ def recover_form(message):
     if endpoint == 'web.inspection_create':
         s = db.session.get(Scooter, int(f.get('scooter_id','0')))
         return inspection_form(s, f, errors, 503)
-    if endpoint in ('web.battery_create','web.scooter_schedule','web.scooter_archive'):
+    if endpoint in ('web.battery_create','web.scooter_schedule'):
         return detail_form_error(get_scooter(request.view_args['scooter_id']), errors, 503)
     if endpoint == 'web.annotation_create':
         kind, rid = request.view_args['kind'], request.view_args['record_id']

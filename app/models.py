@@ -19,6 +19,7 @@ class Scooter(db.Model):
     purchased_on = db.Column(db.Date)
     notes = db.Column(db.Text, default='')
     registered_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    # Legacy column retained for existing databases; no longer affects device access.
     archived_at = db.Column(db.DateTime(timezone=True))
     schedule = db.relationship('MaintenanceSchedule', uselist=False, backref='scooter')
     inspections = db.relationship('Inspection', backref='scooter', order_by=lambda: (Inspection.inspected_on.desc(), Inspection.created_at.desc(), Inspection.id.desc()))

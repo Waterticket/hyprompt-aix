@@ -75,7 +75,6 @@ def test_accident_photos_persist_and_retry_does_not_duplicate(app, client):
         with restarted.app_context():
             db.session.remove()
             db.engine.dispose()
-    client.post('/scooters/1/archive', data={'csrf_token': csrf(client), 'confirm_archive': 'yes'})
     assert client.get('/accidents/1').status_code == 200
     assert client.get('/accidents/1/images/1').status_code == 200
     client.post('/accidents', data=accident_data(client))

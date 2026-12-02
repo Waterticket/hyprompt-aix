@@ -126,7 +126,7 @@ def parse_filters(args, selected_id=None):
             raise ValueError('시작일과 종료일을 입력해주세요.') from None
         if start > end:
             raise ValueError('시작일은 종료일보다 늦을 수 없습니다.')
-    return dict(scooter_id=scooter_id, type=kind, period=period, start=start, end=end, include_archived=args.get('include_archived') == '1')
+    return dict(scooter_id=scooter_id, type=kind, period=period, start=start, end=end)
 
 def records_for(filters):
     result = []
@@ -136,8 +136,6 @@ def records_for(filters):
         query = model.query
         if filters['scooter_id']:
             query = query.filter_by(scooter_id=filters['scooter_id'])
-        elif not filters['include_archived']:
-            query = query.join(model.scooter).filter_by(archived_at=None)
         if filters['start']:
             query = query.filter(field >= filters['start'])
         if filters['end']:
